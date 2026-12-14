@@ -27,6 +27,13 @@ describe("Meta simulado", () => {
     }
   });
 
+  it("no dia corrente mostra só a parte do dia que já passou", async () => {
+    const full = await ads.getInsights(account, "sim_4", { from: new Date("2026-12-07T00:00:00Z"), to: new Date("2026-12-08T00:00:00Z") }, context);
+    const half = await ads.getInsights(account, "sim_4", { from: new Date("2026-12-07T00:00:00Z"), to: new Date("2026-12-07T12:00:00Z") }, context);
+    expect(half.daily[0].spendCents).toBeCloseTo(full.daily[0].spendCents / 2, -1);
+    expect(half.daily[0].clicks).toBeLessThan(full.daily[0].clicks);
+  });
+
   it("a quebra por bairro soma o total de cliques do dia", async () => {
     const { daily, byArea } = await ads.getInsights(account, "sim_3", range, context);
     for (const d of daily) {

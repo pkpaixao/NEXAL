@@ -6,7 +6,11 @@ import { contributionMargin } from "../domain/pricing";
 export async function getAdminOverview(now = new Date()) {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const businesses = await db.business.findMany({
-    include: { owner: { select: { name: true, email: true } }, subscription: true, campaigns: { select: { id: true, status: true, isTrial: true } } },
+    include: {
+      owner: { select: { name: true, email: true } },
+      subscription: { include: { invoices: { where: { status: { in: ["PENDING", "OVERDUE"] } }, select: { id: true } } } },
+      campaigns: { select: { id: true, status: true, isTrial: true } },
+    },
     orderBy: { createdAt: "desc" },
   });
   const spend = await db.metricDaily.groupBy({ by: ["campaignId"], where: { date: { gte: monthStart } }, _sum: { spendCents: true, clicks: true } });
@@ -43,6 +47,9 @@ export async function getAdminOverview(now = new Date()) {
       activeCampaigns: b.campaigns.filter((c) => c.status === "ACTIVE").length,
       marginCents,
       createdAt: b.createdAt,
+      city: b.city,
+      trialEndsAt: sub?.trialEndsAt ?? null,
+      openInvoices: sub?.invoices.length ?? 0,
     };
   });
 
@@ -57,4 +64,17 @@ export async function getAdminOverview(now = new Date()) {
       marginCents: rows.reduce((s, r) => s + r.marginCents, 0),
     },
   };
+}
+
+/** Tudo de um cliente para a página de detalhe do painel administrativo. */
+export async function getClientDetail(businessId: string) {
+  return db.business.findUnique({
+    where: { id: businessId },
+    include: {
+      owner: { select: { name: true, email: true, createdAt: true } },
+      subscription: { include: { invoices: { orderBy: { createdAt: "desc" } } } },
+      connections: true,
+      campaigns: { orderBy: { createdAt: "desc" } },
+    },
+  });
 }

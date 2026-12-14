@@ -149,11 +149,12 @@ export async function setCampaignStatus(businessId: string, campaignId: string, 
   return db.campaign.update({ where: { id: campaign.id }, data: { status } });
 }
 
-const SYNC_INTERVAL_MS = 60 * 60 * 1000;
+/** Intervalo mínimo entre leituras na plataforma (a Meta atualiza os números a cada ~15 min). */
+export const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
  * Busca as métricas na plataforma e grava por dia. Roda sob demanda quando o painel
- * abre (se a última sincronização tiver mais de 1 hora) e pelo endpoint de cron.
+ * abre (se a última leitura tiver mais de 5 minutos) e pelo endpoint de cron.
  */
 export async function syncCampaignMetrics(campaignId: string, opts: { force?: boolean; now?: Date } = {}) {
   const now = opts.now ?? new Date();

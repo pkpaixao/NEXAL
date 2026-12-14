@@ -125,3 +125,16 @@ export function trialDaysLeft(trialEndsAt: Date | null, now = new Date()) {
   if (!trialEndsAt) return 0;
   return Math.max(0, Math.ceil((trialEndsAt.getTime() - now.getTime()) / 86400000));
 }
+
+/** Ação do administrador: estende o teste grátis. */
+export async function extendTrial(businessId: string, days: number, now = new Date()) {
+  const sub = await db.subscription.findUniqueOrThrow({ where: { businessId } });
+  if (sub.status !== "TRIALING") throw new BillingError("Só dá para estender quem está em teste.");
+  const base = sub.trialEndsAt && sub.trialEndsAt > now ? sub.trialEndsAt : now;
+  await db.subscription.update({ where: { businessId }, data: { trialEndsAt: addDays(base, days) } });
+}
+
+/** Ação do administrador: reativa uma assinatura cancelada (cobra no próximo ciclo). */
+export async function reactivateSubscription(businessId: string, now = new Date()) {
+  await db.subscription.update({ where: { businessId }, data: { status: "ACTIVE", currentPeriodEnd: addDays(now, 30) } });
+}

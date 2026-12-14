@@ -10,9 +10,11 @@ Hub onde negócios locais se cadastram e passam a aparecer, em anúncios no Inst
 | Cadastro (`/cadastro`) | Dono, negócio, nicho, área de atuação (raio só para alimentação; bairro, cidade ou região para os demais), plano desejado. Começa o teste grátis de 7 dias no Gold |
 | Contas de anúncio (`/painel/conectar`) | Conexão da conta do Meta por login oficial (hoje simulado) |
 | Campanhas (`/painel/campanhas`) | Campanha montada pelo nicho, área e verba; publicar, pausar e retomar; limite de campanhas por plano |
-| Painel (`/painel`) | Alcance, cliques, custo por clique, conversas, cliques por dia e por bairro, 7 ou 30 dias, comparação com o período anterior |
+| Painel do cliente (`/painel`) | Ao vivo: a tela se atualiza sozinha a cada 30 segundos e mostra "hoje até agora". Alcance, cliques, custo por clique, conversas, cliques por dia e por bairro, 7 ou 30 dias, comparação com o período anterior |
 | Plano e cobrança (`/painel/plano`) | Assinatura por Pix ou cartão, faturas, troca de plano e cancelamento |
-| Painel interno (`/admin`) | Clientes, planos, MRR, mídia veiculada e margem por cliente |
+| Painel administrativo (`/admin`) | Visão de todos os clientes ao vivo: MRR, mídia, margem, hoje até agora, cliques por dia da rede e lista do que precisa de atenção (teste acabando, fatura em aberto, pagante sem campanha) |
+| Clientes (`/admin/clientes`) | Busca por negócio, dono, e-mail ou cidade e filtro por situação |
+| Cliente (`/admin/clientes/[id]`) | Tudo de um cliente: cadastro, assinatura, o mesmo painel que ele vê, campanhas e faturas. Ações: pausar e retomar campanha, buscar métricas agora, marcar fatura como paga, estender teste, cancelar e reativar |
 
 ## O que é simulado (e como trocar)
 
@@ -72,7 +74,7 @@ tests/                    testes com Vitest
 
 ## Métricas
 
-As métricas são sincronizadas quando o painel abre (se a última leitura tiver mais de 1 hora) e pelo endpoint `GET /api/cron/sync-metrics` com `Authorization: Bearer $CRON_SECRET`, para rodar de hora em hora.
+As métricas são lidas da plataforma quando um painel abre ou se atualiza, se a última leitura tiver mais de 5 minutos (a Meta atualiza os números a cada ~15 minutos). Também há o endpoint `GET /api/cron/sync-metrics` com `Authorization: Bearer $CRON_SECRET`, para rodar de hora em hora.
 
 ## Próximos passos
 

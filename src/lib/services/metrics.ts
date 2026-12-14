@@ -10,9 +10,13 @@ export type DashboardData = {
   byArea: { area: string; clicks: number }[];
   campaigns: { id: string; name: string; platform: string; objective: string; status: string; clicks: number; spendCents: number }[];
   spendThisMonthCents: number;
+  /** Hoje até agora (dia UTC corrente). */
+  today: Totals;
+  /** Última leitura de métricas na plataforma. */
+  lastSyncedAt: Date | null;
 };
 
-type Totals = { reach: number; impressions: number; clicks: number; spendCents: number; conversations: number; cpcCents: number | null };
+export type Totals = { reach: number; impressions: number; clicks: number; spendCents: number; conversations: number; cpcCents: number | null };
 
 function totalsOf(rows: { reach: number; impressions: number; clicks: number; spendCents: number; conversations: number }[]): Totals {
   const t = rows.reduce(
@@ -80,5 +84,20 @@ export async function getDashboard(businessId: string, days: 7 | 30, now = new D
       spendCents: perCampaign.get(c.id)?.spendCents ?? 0,
     })),
     spendThisMonthCents: monthRows._sum.spendCents ?? 0,
+    today: totalsOf(rows.filter((r) => r.date.getTime() === end.getTime())),
+    lastSyncedAt: campaigns.reduce<Date | null>((latest, c) => (c.lastSyncedAt && (!latest || c.lastSyncedAt > latest) ? c.lastSyncedAt : latest), null),
   };
+}
+
+/** Cliques e gasto por dia somando todos os clientes (painel administrativo). */
+export async function getNetworkDaily(days: number, now = new Date()) {
+  const end = startOfUtcDay(now);
+  const from = new Date(end.getTime() - (days - 1) * 86400000);
+  const rows = await db.metricDaily.groupBy({ by: ["date"], where: { date: { gte: from, lte: end } }, _sum: { clicks: true, spendCents: true, reach: true, conversations: true } });
+  const map = new Map(rows.map((r) => [r.date.getTime(), r._sum]));
+  return Array.from({ length: days }, (_, i) => {
+    const date = new Date(from.getTime() + i * 86400000);
+    const r = map.get(date.getTime());
+    return { date, clicks: r?.clicks ?? 0, spendCents: r?.spendCents ?? 0, reach: r?.reach ?? 0, conversations: r?.conversations ?? 0 };
+  });
 }

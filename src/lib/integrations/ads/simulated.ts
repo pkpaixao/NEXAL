@@ -74,7 +74,9 @@ export class SimulatedAdsPlatform implements AdsPlatform {
     for (let d = startOfUtcDay(range.from); d <= range.to; d = new Date(d.getTime() + 86400000)) {
       const key = `${externalId}:${dayKey(d)}`;
       const weekday = WEEKDAY_WEIGHT[d.getUTCDay()];
-      const spendCents = Math.round(context.dailyBudgetCents * (0.85 + 0.15 * seeded(key + "s")) * Math.min(1.15, weekday));
+      // Dia corrente: só a parte do dia que já passou (o painel mostra "hoje até agora").
+      const elapsed = Math.min(1, (range.to.getTime() - d.getTime()) / 86400000);
+      const spendCents = Math.round(context.dailyBudgetCents * (0.85 + 0.15 * seeded(key + "s")) * Math.min(1.15, weekday) * elapsed);
       const cpc = cpcMin + (cpcMax - cpcMin) * seeded(key + "c") / Math.max(0.8, weekday);
       const clicks = Math.max(0, Math.round(spendCents / Math.max(cpcMin, cpc)));
       const ctr = 0.012 + 0.01 * seeded(key + "t");
