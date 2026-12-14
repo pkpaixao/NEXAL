@@ -1,17 +1,24 @@
 import "server-only";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
-// Em produção com Postgres: troque por `new PrismaPg({ connectionString })`
-// (pacote @prisma/adapter-pg) e o provider do schema.prisma.
 function createClient() {
-  const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
-  const adapter = new PrismaBetterSqlite3({ url });
-  return new PrismaClient({ adapter });
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL não definida (veja .env.example).");
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 }
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export const db = globalForPrisma.prisma ?? createClient();
+function client(): PrismaClient {
+  globalForPrisma.prisma ??= createClient();
+  return globalForPrisma.prisma;
+}
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
+/** Cliente do banco, criado no primeiro uso (assim módulos podem ser importados sem banco, como nos testes). */
+export const db = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const value = Reflect.get(client(), prop);
+    return typeof value === "function" ? value.bind(client()) : value;
+  },
+});

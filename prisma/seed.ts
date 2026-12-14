@@ -3,17 +3,19 @@
  * (um no teste grátis e dois pagantes) com 45 dias de métricas simuladas.
  *
  * Rode com: npm run db:seed
+ * O admin vem de ADMIN_EMAIL/ADMIN_PASSWORD e os clientes de demonstração usam
+ * DEMO_PASSWORD. Em ambiente público, defina senhas próprias.
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { getNiche, type NicheId } from "../src/lib/domain/niches";
 import { quote } from "../src/lib/domain/pricing";
 import { TRIAL, type PlanId } from "../src/lib/domain/plans";
 import { SimulatedAdsPlatform, startOfUtcDay } from "../src/lib/integrations/ads/simulated";
 
-const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
 const ads = new SimulatedAdsPlatform("META");
 const DAY = 86400000;
 
@@ -40,10 +42,16 @@ const demos: Demo[] = [
 ];
 
 async function main() {
+  const adminEmail = (process.env.ADMIN_EMAIL ?? "admin@nexal.local").toLowerCase();
+  const adminHash = await bcrypt.hash(process.env.ADMIN_PASSWORD ?? "nexal1234", 10);
+  await db.user.upsert({
+    where: { email: adminEmail },
+    create: { email: adminEmail, name: "Equipe NEXAL", passwordHash: adminHash, role: "ADMIN" },
+    update: { passwordHash: adminHash, role: "ADMIN" },
+  });
+
   await db.user.deleteMany({ where: { email: { endsWith: "@demo.nexal" } } });
-  await db.user.deleteMany({ where: { email: "admin@nexal.local" } });
-  const passwordHash = await bcrypt.hash("nexal1234", 10);
-  await db.user.create({ data: { email: "admin@nexal.local", name: "Equipe NEXAL", passwordHash, role: "ADMIN" } });
+  const passwordHash = await bcrypt.hash(process.env.DEMO_PASSWORD ?? "nexal1234", 10);
 
   const now = new Date();
   for (const d of demos) {
@@ -125,8 +133,8 @@ async function main() {
     await db.metricArea.createMany({ data: insights.byArea.map((m) => ({ campaignId: campaign.id, ...m, date: startOfUtcDay(m.date) })) });
   }
   console.log("Dados de demonstração criados.");
-  console.log("Admin: admin@nexal.local / nexal1234");
-  console.log("Clientes: hamburgueria@demo.nexal, clinica@demo.nexal, barbearia@demo.nexal / nexal1234");
+  console.log(`Admin: ${adminEmail}`);
+  console.log("Clientes: hamburgueria@demo.nexal, clinica@demo.nexal, barbearia@demo.nexal");
 }
 
 main()

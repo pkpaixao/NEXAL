@@ -26,22 +26,45 @@ As APIs do Meta e do Google e o gateway de pagamento ainda não estão liberados
 
 ## Rodar localmente
 
-Precisa de Node 22.
+Precisa de Node 22 e Docker (para o Postgres).
 
 ```bash
 npm install
 cp .env.example .env          # troque SESSION_SECRET por um valor aleatório
-npx prisma migrate dev        # cria o banco SQLite em prisma/dev.db
+docker compose up -d          # Postgres local na porta 5432
+npx prisma migrate dev        # cria as tabelas
 npm run db:seed               # dados de demonstração
 npm run dev                   # http://localhost:3000
 ```
 
-Logins de demonstração (senha `nexal1234`):
+Logins de demonstração (senha `nexal1234`, ou a de `ADMIN_PASSWORD`/`DEMO_PASSWORD`):
 
-- `admin@nexal.local` · painel interno
+- `admin@nexal.local` · painel administrativo
 - `hamburgueria@demo.nexal` · Platinum, 45 dias de histórico
 - `clinica@demo.nexal` · Gold, saúde e estética
 - `barbearia@demo.nexal` · em teste grátis
+
+## Publicar o ambiente de testes (Vercel + Neon)
+
+Leva uns 10 minutos e não precisa de cartão nos planos gratuitos.
+
+1. Entre em [vercel.com](https://vercel.com) com a sua conta do GitHub.
+2. **Add New → Project**, escolha o repositório `NEXAL` e clique em **Import**. Não faça o deploy ainda.
+3. Em **Storage**, crie um banco **Neon (Postgres)** e conecte ao projeto. Ele preenche `DATABASE_URL` e `DATABASE_URL_UNPOOLED` sozinho.
+4. Em **Settings → Environment Variables**, adicione:
+
+   | Variável | Valor |
+   | --- | --- |
+   | `SESSION_SECRET` | um texto aleatório com 32+ caracteres (`openssl rand -base64 32`) |
+   | `CRON_SECRET` | outro texto aleatório |
+   | `ADMIN_EMAIL` | o e-mail que você vai usar como administrador |
+   | `ADMIN_PASSWORD` | a senha do administrador |
+   | `DEMO_PASSWORD` | senha dos clientes de demonstração |
+   | `SEED_DEMO_DATA` | `true` para ter os clientes de demonstração |
+
+5. **Deploy**. O build (`npm run vercel-build`) cria as tabelas, gera os dados de demonstração se `SEED_DEMO_DATA=true` e publica. O link fica em `https://<projeto>.vercel.app`.
+
+Cada push no branch principal publica de novo; cada pull request ganha um link de prévia próprio. Com `SEED_DEMO_DATA=true`, os clientes de demonstração são recriados a cada deploy (o admin e os cadastros reais ficam).
 
 ## Comandos
 
@@ -55,7 +78,7 @@ Logins de demonstração (senha `nexal1234`):
 
 ## Stack
 
-Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, Prisma 7. SQLite no desenvolvimento; para produção troque o `provider` do `prisma/schema.prisma` para `postgresql` e o adapter em `src/lib/db.ts` para `@prisma/adapter-pg`. Sessão em cookie assinado (JWT com `jose`) e senha com `bcryptjs`.
+Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, Prisma 7 com PostgreSQL. Sessão em cookie assinado (JWT com `jose`) e senha com `bcryptjs`.
 
 ## Estrutura
 

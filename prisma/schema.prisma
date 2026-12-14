@@ -1,7 +1,6 @@
 // Esquema do MVP do NEXAL.
-// Em desenvolvimento usa SQLite (arquivo local). Em produção, troque o provider
-// para "postgresql" e o adapter em src/lib/db.ts. Os campos de status são String
-// (com tipos em src/lib/domain) para o esquema rodar igual nos dois bancos.
+// Banco: PostgreSQL (local com docker compose; no ambiente de testes, Neon pela Vercel).
+// Os campos de status são String, com os tipos definidos em src/lib/domain.
 
 generator client {
   provider = "prisma-client"
@@ -9,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 model User {
