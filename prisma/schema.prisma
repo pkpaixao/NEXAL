@@ -1,0 +1,145 @@
+// Esquema do MVP do NEXAL.
+// Em desenvolvimento usa SQLite (arquivo local). Em produção, troque o provider
+// para "postgresql" e o adapter em src/lib/db.ts. Os campos de status são String
+// (com tipos em src/lib/domain) para o esquema rodar igual nos dois bancos.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         String    @default("CLIENT") // CLIENT | ADMIN
+  createdAt    DateTime  @default(now())
+  business     Business?
+}
+
+model Business {
+  id           String   @id @default(cuid())
+  ownerId      String   @unique
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String
+  niche        String // FOOD | SERVICES | HEALTH | PREMIUM
+  address      String
+  neighborhood String
+  city         String
+  state        String
+  latitude     Float?
+  longitude    Float?
+  whatsapp     String
+  instagram    String?
+  // Área de atuação: raio (alimentação) ou bairro/cidade/região (demais nichos)
+  areaType     String // RADIUS | NEIGHBORHOOD | NEARBY_NEIGHBORHOODS | CITY | CITY_AND_NEARBY | REGION | STATE | COUNTRY
+  radiusKm     Float?
+  // Bairros/regiões usados para quebrar o resultado no painel, separados por vírgula
+  reportingAreas String @default("")
+  createdAt    DateTime @default(now())
+
+  subscription Subscription?
+  connections  AdAccountConnection[]
+  campaigns    Campaign[]
+}
+
+model Subscription {
+  id                    String    @id @default(cuid())
+  businessId            String    @unique
+  business              Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan                  String // GOLD | PLATINUM | DIAMOND (plano vigente; no teste é sempre GOLD)
+  desiredPlan           String // plano escolhido no cadastro, ativado depois do teste
+  status                String // TRIALING | ACTIVE | PAST_DUE | CANCELED
+  billingModel          String // ver src/lib/domain/pricing.ts
+  monthlyFeeCents       Int
+  mediaBudgetCents      Int // verba de mídia sugerida/contratada por mês
+  trialEndsAt           DateTime?
+  currentPeriodEnd      DateTime?
+  gatewayCustomerId     String?
+  gatewaySubscriptionId String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  invoices              Invoice[]
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  description    String
+  amountCents    Int
+  status         String // PENDING | PAID | OVERDUE | CANCELED
+  method         String? // PIX | CARD
+  dueDate        DateTime
+  paidAt         DateTime?
+  gatewayChargeId String?
+  pixCopyPaste   String?
+  createdAt      DateTime     @default(now())
+}
+
+model AdAccountConnection {
+  id                String   @id @default(cuid())
+  businessId        String
+  business          Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  platform          String // META | GOOGLE
+  externalAccountId String
+  accountName       String
+  // Referência ao token guardado fora do banco (cofre/KMS). Nunca o token em texto.
+  tokenRef          String?
+  status            String   @default("CONNECTED") // CONNECTED | REVOKED
+  connectedAt       DateTime @default(now())
+
+  @@unique([businessId, platform])
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  businessId       String
+  business         Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  platform         String // META | GOOGLE
+  externalId       String?
+  name             String
+  objective        String // TRAFFIC | WHATSAPP
+  status           String // DRAFT | ACTIVE | PAUSED | REJECTED | ENDED
+  dailyBudgetCents Int
+  // JSON com interesses, área e idade usados na segmentação
+  targetingJson    String
+  // JSON com as variações de texto do anúncio
+  creativesJson    String
+  isTrial          Boolean        @default(false)
+  startedAt        DateTime?
+  lastSyncedAt     DateTime?
+  createdAt        DateTime       @default(now())
+  metrics          MetricDaily[]
+  areaMetrics      MetricArea[]
+}
+
+model MetricDaily {
+  id            String   @id @default(cuid())
+  campaignId    String
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  date          DateTime // dia (00:00 UTC)
+  impressions   Int
+  reach         Int
+  clicks        Int
+  spendCents    Int
+  conversations Int      @default(0)
+
+  @@unique([campaignId, date])
+}
+
+model MetricArea {
+  id         String   @id @default(cuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  date       DateTime
+  area       String // bairro ou região
+  clicks     Int
+
+  @@unique([campaignId, date, area])
+}
